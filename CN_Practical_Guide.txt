@@ -557,26 +557,20 @@ Both on same PC: use 127.0.0.1. On two PCs: put server's IP in client.
 =============== tcp_server.py ===============
 import socket
 
-HOST = "0.0.0.0"
-PORT = 5000
+server=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
 
-server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-server.bind((HOST, PORT))
+server.bind(("127.0.0.1",5000))
 server.listen(1)
-print("TCP Server listening on port", PORT)
 
-conn, addr = server.accept()
-print("Connected by", addr)
+print("Server is waiting...")
+conn,addr=server.accept()
 
-while True:
-    data = conn.recv(1024)
-    if not data:
-        break
-    msg = data.decode()
-    print("Client:", msg)
-    if msg.lower() == "exit":
-        break
-    conn.send(("Server received: " + msg).encode())
+print("Connection establish between client and server")
+
+msg=conn.recv(1024).decode()
+
+print("Client message:",msg)
+conn.send("Hello Client :".encode())
 
 conn.close()
 server.close()
@@ -585,60 +579,52 @@ server.close()
 =============== tcp_client.py ===============
 import socket
 
-SERVER_IP = "127.0.0.1"   # change to server IP if on another PC
-PORT = 5000
+client=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
 
-client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-client.connect((SERVER_IP, PORT))
-print("Connected to server")
+client.connect(("127.0.0.1",5000))
+print("Connection established")
 
-while True:
-    msg = input("Enter message (exit to quit): ")
-    client.send(msg.encode())
-    if msg.lower() == "exit":
-        break
-    reply = client.recv(1024).decode()
-    print(reply)
+client.send("Hello Server :".encode())
+msg=client.recv(1024).decode()
 
+print("Server message is:",msg)
 client.close()
+
+
 =============================================
 
 =============== udp_server.py ===============
 import socket
 
-HOST = "0.0.0.0"
-PORT = 6000
+server=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
 
-server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-server.bind((HOST, PORT))
-print("UDP Server listening on port", PORT)
+server.bind(("127.0.0.1",5001))
 
-while True:
-    data, addr = server.recvfrom(1024)
-    msg = data.decode()
-    print("Client", addr, ":", msg)
-    if msg.lower() == "exit":
-        break
-    server.sendto(("Server received: " + msg).encode(), addr)
+print("UDP server is waiting...")
+msg,addr=server.recvfrom(1024)
+message=msg.decode()
+print("Client Message is :",message)
+
+server.sendto("Hello Client.".encode(),addr)
 
 server.close()
+
 =============================================
 
 =============== udp_client.py ===============
 import socket
 
-SERVER_IP = "127.0.0.1"   # change to server IP if on another PC
-PORT = 6000
+client=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
 
-client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
-while True:
-    msg = input("Enter message (exit to quit): ")
-    client.sendto(msg.encode(), (SERVER_IP, PORT))
-    if msg.lower() == "exit":
-        break
-    data, _ = client.recvfrom(1024)
-    print(data.decode())
+s_add=("127.0.0.1",5001)
+
+client.sendto("Hello Server.".encode(),s_add)
+
+msg,addr=client.recvfrom(1024)
+message=msg.decode()
+
+print("Server says:",message)
 
 client.close()
 =============================================
