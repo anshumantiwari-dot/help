@@ -687,7 +687,7 @@ show username/password are visible.)
  EXPERIMENT 10 : Remote login using Telnet server
 ---------------------------------------------------------------------
 Install:
-    sudo apt install -y telnetd telnet xinetd
+    sudo apt install -y telnetd telnet xinetd/openbsd-inetd
 
 Configure/start the Telnet server (one of these, depending on distro):
   Option A (openbsd-inetd / xinetd):
