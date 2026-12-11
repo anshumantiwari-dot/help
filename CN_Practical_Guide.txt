@@ -399,46 +399,67 @@ $ns run
 =========================================================
 
 =============== FILE 3: slidingwindow_tcp.tcl ===============
-# Sliding Window using TCP (window = 4 packets)
 set ns [new Simulator]
-set nf [open slw_tcp.nam w]
-$ns namtrace-all $nf
-set tf [open slw_tcp.tr w]
+
+set tf [open prac.tr w]
 $ns trace-all $tf
 
+set nf [open prac.nam w]
+$ns namtrace-all $nf
+
+$ns color 1 Red
+$ns color 2 Blue
+$ns color 3 Green
+$ns color 4 Yellow
+
 proc finish {} {
-    global ns nf tf
-    $ns flush-trace
-    close $nf
-    close $tf
-    exec nam slw_tcp.nam &
-    exit 0
+        global ns nf tf
+        $ns flush-trace
+        close $nf
+        close $tf
+        exec nam prac.nam &
+        exit 0
 }
 
-set sender   [$ns node]
-set router   [$ns node]
-set receiver [$ns node]
+set n0 [$ns node]
+set n1 [$ns node]
+set n2 [$ns node]
+set n3 [$ns node]
+set n4 [$ns node]
+set n5 [$ns node]
 
-$ns duplex-link $sender $router   1Mb 10ms DropTail
-$ns duplex-link $router $receiver 1Mb 10ms DropTail
-$ns duplex-link-op $sender $router   orient right
-$ns duplex-link-op $router $receiver orient right
+$ns duplex-link $n0 $n1 2Mb 10ms DropTail
+$ns duplex-link $n1 $n2 2Mb 10ms DropTail
+$ns duplex-link $n1 $n3 2Mb 10ms DropTail
+$ns duplex-link $n2 $n4 2Mb 10ms DropTail
+$ns duplex-link $n3 $n4 2Mb 10ms DropTail
+$ns duplex-link $n4 $n5 2Mb 10ms DropTail
+
+$ns duplex-link-op $n0 $n1 orient right
+$ns duplex-link-op $n1 $n2 orient right-up
+$ns duplex-link-op $n1 $n3 orient right-down
+$ns duplex-link-op $n3 $n4 orient right-up
+$ns duplex-link-op $n2 $n4 orient right-down
+$ns duplex-link-op $n4 $n5 orient right
 
 set tcp [new Agent/TCP]
-$tcp set window_ 4          ;# <-- SLIDING WINDOW size 4
-$tcp set packetSize_ 1000
-$ns attach-agent $sender $tcp
+$tcp set window_ 4
+$tcp set packetSize_ 100
+$tcp set class_ 1
+$ns attach-agent $n0 $tcp
 
 set sink [new Agent/TCPSink]
-$ns attach-agent $receiver $sink
-$ns connect $tcp $sink
+$ns attach-agent $n5 $sink
 
+$ns connect $tcp $sink
 set ftp [new Application/FTP]
 $ftp attach-agent $tcp
 
-$ns at 0.1 "$ftp start"
-$ns at 3.0 "$ftp stop"
-$ns at 3.5 "finish"
+
+$ns at 0.5 "$ftp start"
+$ns at 4 "$ftp stop"
+$ns at 5 "finish"
+
 $ns run
 =========================================================
 
