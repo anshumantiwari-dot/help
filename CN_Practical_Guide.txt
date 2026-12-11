@@ -524,14 +524,10 @@ Configure/start the Telnet server (one of these, depending on distro):
     sudo systemctl restart xinetd
 
 Check it is listening on port 23:
-    netstat -tuln | grep 23
     sudo ss -tlnp | grep :23
 
-Allow port if firewall is on:
-    sudo ufw allow 23/tcp
-
 Remote login (client):
-    telnet localhost            # same PC
+    telnet ip/127.0.0.1            # same PC
     telnet 192.168.1.20         # another PC (server IP)
     login: <username>
     Password: <password>
