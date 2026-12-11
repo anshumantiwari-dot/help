@@ -1,0 +1,761 @@
+=====================================================================
+ COMPUTER NETWORKS (CN) PRACTICAL - STEP BY STEP COMMAND GUIDE
+ Experiments 1 to 10  (Experiment 11 = visit, not included)
+ Tested on: Ubuntu / Debian based Linux. Use "sudo" where shown.
+=====================================================================
+
+START OF EVERY PRACTICAL (run once, first thing on the PC):
+
+    sudo apt update
+    sudo apt install -y net-tools iproute2 iputils-ping traceroute \
+        dnsutils nmap wireshark tshark ns2 nam telnet telnetd \
+        vsftpd ftp python3 openssh-client
+
+    (If any package name fails, run:  apt search <name>  and install
+     the closest match. During wireshark install choose "Yes" to let
+     non-root users capture, then run: sudo usermod -aG wireshark $USER
+     and log out/in once.)
+
+---------------------------------------------------------------------
+ EXPERIMENT 1 : Study of RJ45 and CAT6 cabling and crimping tool
+---------------------------------------------------------------------
+(No software install. Hardware experiment.)
+
+Items: CAT6 UTP cable, RJ45 connectors, crimping tool, wire
+stripper/cutter, LAN cable tester.
+
+Steps:
+ 1. Cut the cable end clean with the cutter.
+ 2. Strip about 1.5 - 2 cm of the outer jacket (do not nick the wires).
+ 3. Untwist the 4 pairs (8 wires). Remove the plastic spine/separator
+    in CAT6 if present.
+ 4. Arrange wires in T568B order (left to right, clip side down,
+    pins facing you):
+       1 White-Orange
+       2 Orange
+       3 White-Green
+       4 Blue
+       5 White-Blue
+       6 Green
+       7 White-Brown
+       8 Brown
+    (T568A swaps the orange and green pairs: 1 W-Green, 2 Green,
+     3 W-Orange, 4 Blue, 5 W-Blue, 6 Orange, 7 W-Brown, 8 Brown.)
+ 5. Flatten and straighten wires, trim them evenly to ~1.2 cm.
+ 6. Insert wires fully into the RJ45 connector (all 8 must touch the
+    front end; the jacket should go inside the connector).
+ 7. Place in the crimping tool and squeeze firmly.
+ 8. Repeat on the other end with the SAME standard.
+ 9. Test with the LAN cable tester: all 8 LEDs should light in order 1-8.
+
+Cable types:
+ - Straight-through : T568B on both ends (PC to switch/router).
+ - Crossover        : T568A on one end, T568B on the other
+                      (PC to PC, switch to switch).
+Why CAT6: supports up to 1 Gbps (10 Gbps up to 55 m), 250 MHz,
+max segment length 100 m, less crosstalk than CAT5e.
+
+---------------------------------------------------------------------
+ EXPERIMENT 2 : Basic networking commands in Linux
+---------------------------------------------------------------------
+Install (if missing):
+    sudo apt install -y net-tools iproute2 iputils-ping traceroute dnsutils
+
+1) ping  - checks if a host is reachable and measures round trip time
+    ping -c 4 google.com
+    ping -c 4 127.0.0.1          # test own TCP/IP stack (loopback)
+
+2) tracert -> on Linux it is "traceroute" - shows every router (hop)
+   the packet passes to reach the destination
+    traceroute google.com
+    (Windows equivalent: tracert google.com)
+
+3) nslookup - queries DNS to convert domain name to IP address
+    nslookup google.com
+    nslookup 8.8.8.8
+
+4) netstat - shows active connections, listening ports, routing table
+    netstat -a          # all sockets
+    netstat -tuln       # listening TCP/UDP ports, numeric
+    netstat -r          # routing table
+    netstat -i          # interface statistics
+    (modern replacement: ss -tuln)
+
+5) arp - shows/edits IP to MAC address mapping (ARP cache)
+    arp -a
+    ip neigh show       # modern equivalent
+
+6) rarp - MAC to IP mapping (obsolete protocol, replaced by DHCP/BOOTP)
+    rarp -a
+    (If "command not found", the kernel/net-tools no longer ships it;
+     just explain: RARP maps MAC -> IP, ARP maps IP -> MAC.)
+
+7) ip - modern tool to show/configure interfaces, addresses, routes
+    ip addr show
+    ip link show
+    ip route show
+    sudo ip addr add 192.168.1.50/24 dev eth0     # add an IP
+    sudo ip link set eth0 up                       # bring interface up
+
+8) ifconfig - older tool to show/configure network interface
+    ifconfig
+    ifconfig eth0
+    sudo ifconfig eth0 192.168.1.50 netmask 255.255.255.0
+
+9) dig - detailed DNS lookup tool
+    dig google.com
+    dig google.com MX         # mail servers
+    dig +short google.com     # only the IP
+    dig @8.8.8.8 google.com   # ask a specific DNS server
+
+10) route - shows/edits the kernel routing table
+    route -n
+    sudo route add -net 10.0.0.0 netmask 255.255.255.0 gw 192.168.1.1
+    sudo route del -net 10.0.0.0 netmask 255.255.255.0
+    (modern: ip route add 10.0.0.0/24 via 192.168.1.1)
+
+Note: replace "eth0" with your real interface name (see "ip addr").
+It may be enp3s0, wlan0, ens33, etc.
+
+---------------------------------------------------------------------
+ EXPERIMENT 3 : Network topology + static routing in Cisco Packet
+                Tracer (IP addressing, subnetting, masking)
+---------------------------------------------------------------------
+Install Packet Tracer (Linux):
+ - Download the .deb from Cisco Networking Academy (netacad.com, free
+   login needed). Then:
+    sudo apt install -y ./CiscoPacketTracer_*_amd64.deb
+    packettracer
+ (On a lab PC it is usually already installed.)
+
+Topology to build:
+    PC0 --- Router0 ===serial/ethernet=== Router1 --- PC1
+
+Addressing plan (example):
+    LAN A : 192.168.1.0/24   PC0 = 192.168.1.2  GW = 192.168.1.1
+    LAN B : 192.168.2.0/24   PC1 = 192.168.2.2  GW = 192.168.2.1
+    Link  : 10.0.0.0/30      R0 = 10.0.0.1      R1 = 10.0.0.2
+    Subnet mask /24 = 255.255.255.0 ; /30 = 255.255.255.252
+
+Steps:
+ 1. Place 2 routers (e.g., 2911 / 1941), 2 PCs. Connect PC to router with
+    copper straight-through (PC to router needs CROSSOVER in real life,
+    Packet Tracer "automatic" cable type is fine).
+ 2. PC0 > Desktop > IP Configuration: set IP, mask, gateway as above.
+    Same for PC1.
+ 3. Router0 CLI:
+
+    enable
+    configure terminal
+    hostname R0
+    interface gigabitEthernet0/0
+     ip address 192.168.1.1 255.255.255.0
+     no shutdown
+     exit
+    interface gigabitEthernet0/1
+     ip address 10.0.0.1 255.255.255.252
+     no shutdown
+     exit
+    ip route 192.168.2.0 255.255.255.0 10.0.0.2
+    end
+    write memory
+
+ 4. Router1 CLI:
+
+    enable
+    configure terminal
+    hostname R1
+    interface gigabitEthernet0/0
+     ip address 192.168.2.1 255.255.255.0
+     no shutdown
+     exit
+    interface gigabitEthernet0/1
+     ip address 10.0.0.2 255.255.255.252
+     no shutdown
+     exit
+    ip route 192.168.1.0 255.255.255.0 10.0.0.1
+    end
+    write memory
+
+ 5. Verify:
+    show ip route          (static routes appear with code "S")
+    show ip interface brief
+    From PC0 command prompt:  ping 192.168.2.2
+                              tracert 192.168.2.2
+
+Why: Static routing = administrator manually tells each router how to
+reach networks it is not directly connected to. Subnetting splits one
+network into smaller ones; the mask separates network and host bits.
+
+---------------------------------------------------------------------
+ EXPERIMENT 4 : Wireshark - operation of TCP/IP layers
+---------------------------------------------------------------------
+Install:
+    sudo apt install -y wireshark tshark
+    sudo usermod -aG wireshark $USER      # then log out and log in
+    wireshark &                           # GUI
+
+Steps (GUI):
+ 1. Select your interface (eth0 / wlan0) > double click to start capture.
+ 2. In another terminal generate traffic:
+        ping -c 4 google.com
+        curl http://example.com
+ 3. Stop capture (red square). Use display filters in the top bar:
+        icmp          -> ping packets (Network layer)
+        arp           -> ARP (Link/Network layer)
+        dns           -> DNS queries (Application layer)
+        tcp           -> TCP segments (Transport layer)
+        udp           -> UDP datagrams
+        http          -> HTTP (Application layer)
+        tcp.port==80
+        ip.addr==192.168.1.1
+        tcp.flags.syn==1 && tcp.flags.ack==0    -> TCP 3-way handshake start
+ 4. Click any packet; in the middle pane expand the layers:
+        Frame (Physical) > Ethernet II (Data Link) > Internet Protocol
+        (Network) > TCP/UDP (Transport) > HTTP/DNS (Application)
+ 5. Right click a TCP packet > Follow > TCP Stream to see full data.
+
+Command line alternative (tshark):
+    sudo tshark -D                       # list interfaces
+    sudo tshark -i eth0 -c 20            # capture 20 packets
+    sudo tshark -i eth0 -f "tcp port 80" -c 10
+    sudo tshark -i eth0 -w capture.pcap -c 50
+    tshark -r capture.pcap -Y "tcp"
+
+Why: Wireshark is a packet analyzer; it shows how data is encapsulated
+layer by layer (TCP/IP model: Application, Transport, Internet, Link).
+
+---------------------------------------------------------------------
+ EXPERIMENT 5 : Install Network Simulator NS2 and create a simple
+                network
+---------------------------------------------------------------------
+Install:
+    sudo apt update
+    sudo apt install -y ns2 nam
+    ns -version            # may print nothing; just run "ns" and see "%"
+    (type "exit" to leave the ns prompt)
+
+If "ns2" package is missing: sudo apt install -y ns2 nam tcl tk
+or use:  sudo apt install -y build-essential && install ns-allinone-2.35
+from the source tarball (nsnam.sourceforge.net).
+
+Create file simple.tcl :
+
+---------------- simple.tcl ----------------
+set ns [new Simulator]
+
+set nf [open out.nam w]
+$ns namtrace-all $nf
+set tf [open out.tr w]
+$ns trace-all $tf
+
+proc finish {} {
+    global ns nf tf
+    $ns flush-trace
+    close $nf
+    close $tf
+    exec nam out.nam &
+    exit 0
+}
+
+# nodes
+set n0 [$ns node]
+set n1 [$ns node]
+set n2 [$ns node]
+
+# links (bandwidth, delay, queue type)
+$ns duplex-link $n0 $n1 1Mb 10ms DropTail
+$ns duplex-link $n1 $n2 1Mb 10ms DropTail
+
+# UDP traffic n0 -> n2
+set udp [new Agent/UDP]
+$ns attach-agent $n0 $udp
+set null [new Agent/Null]
+$ns attach-agent $n2 $null
+$ns connect $udp $null
+
+set cbr [new Application/Traffic/CBR]
+$cbr set packetSize_ 500
+$cbr set interval_ 0.01
+$cbr attach-agent $udp
+
+$ns at 0.5 "$cbr start"
+$ns at 4.5 "$cbr stop"
+$ns at 5.0 "finish"
+$ns run
+--------------------------------------------
+
+Run:
+    ns simple.tcl           # NAM window opens; press play
+    cat out.tr | head       # view trace file
+
+---------------------------------------------------------------------
+ EXPERIMENT 6 : NS2 - Stop & Wait and Sliding Window
+                (4 code files)
+---------------------------------------------------------------------
+Run any file with:   ns <filename>.tcl
+NAM animation opens automatically at the end.
+
+NOTE (important to explain in viva):
+ - NS2 TCP agent is a real sliding-window protocol. The sender window
+   is controlled by "window_".
+     Stop & Wait   = window_ 1  (send 1 packet, wait for its ACK)
+     Sliding Window = window_ N (N packets sent before waiting for ACK)
+ - NS2 UDP has no ACK and no window. So for UDP, Stop & Wait and
+   Sliding Window are simulated by controlling how many packets are
+   sent per round trip time (RTT) from the Tcl script.
+   RTT here = 2*(10ms+10ms) = ~40 ms plus transmission time, so we use
+   an interval of 0.1 s per "round".
+
+=============== FILE 1: stopwait_tcp.tcl ===============
+# Stop and Wait using TCP (window = 1 packet)
+set ns [new Simulator]
+set nf [open sw_tcp.nam w]
+$ns namtrace-all $nf
+set tf [open sw_tcp.tr w]
+$ns trace-all $tf
+
+proc finish {} {
+    global ns nf tf
+    $ns flush-trace
+    close $nf
+    close $tf
+    exec nam sw_tcp.nam &
+    exit 0
+}
+
+set sender   [$ns node]
+set router   [$ns node]
+set receiver [$ns node]
+
+$ns duplex-link $sender $router   1Mb 10ms DropTail
+$ns duplex-link $router $receiver 1Mb 10ms DropTail
+$ns duplex-link-op $sender $router   orient right
+$ns duplex-link-op $router $receiver orient right
+
+set tcp [new Agent/TCP]
+$tcp set window_ 1          ;# <-- STOP AND WAIT: only 1 unACKed packet
+$tcp set packetSize_ 1000
+$ns attach-agent $sender $tcp
+
+set sink [new Agent/TCPSink]
+$ns attach-agent $receiver $sink
+$ns connect $tcp $sink
+
+set ftp [new Application/FTP]
+$ftp attach-agent $tcp
+
+$ns at 0.1 "$ftp start"
+$ns at 3.0 "$ftp stop"
+$ns at 3.5 "finish"
+$ns run
+=========================================================
+
+=============== FILE 2: stopwait_udp.tcl ===============
+# Stop and Wait using UDP (emulated: 1 packet per RTT round)
+set ns [new Simulator]
+set nf [open sw_udp.nam w]
+$ns namtrace-all $nf
+set tf [open sw_udp.tr w]
+$ns trace-all $tf
+
+proc finish {} {
+    global ns nf tf
+    $ns flush-trace
+    close $nf
+    close $tf
+    exec nam sw_udp.nam &
+    exit 0
+}
+
+set sender   [$ns node]
+set router   [$ns node]
+set receiver [$ns node]
+
+$ns duplex-link $sender $router   1Mb 10ms DropTail
+$ns duplex-link $router $receiver 1Mb 10ms DropTail
+$ns duplex-link-op $sender $router   orient right
+$ns duplex-link-op $router $receiver orient right
+
+set udp [new Agent/UDP]
+$ns attach-agent $sender $udp
+set null [new Agent/Null]
+$ns attach-agent $receiver $null
+$ns connect $udp $null
+
+# window size = 1 packet, one new packet per round (0.1 s > RTT)
+set window 1
+set round  0.1
+set rounds 20
+for {set r 0} {$r < $rounds} {incr r} {
+    set t [expr 0.1 + $r * $round]
+    for {set k 0} {$k < $window} {incr k} {
+        $ns at $t "$udp send 1000"
+    }
+}
+
+$ns at 3.0 "finish"
+$ns run
+=========================================================
+
+=============== FILE 3: slidingwindow_tcp.tcl ===============
+# Sliding Window using TCP (window = 4 packets)
+set ns [new Simulator]
+set nf [open slw_tcp.nam w]
+$ns namtrace-all $nf
+set tf [open slw_tcp.tr w]
+$ns trace-all $tf
+
+proc finish {} {
+    global ns nf tf
+    $ns flush-trace
+    close $nf
+    close $tf
+    exec nam slw_tcp.nam &
+    exit 0
+}
+
+set sender   [$ns node]
+set router   [$ns node]
+set receiver [$ns node]
+
+$ns duplex-link $sender $router   1Mb 10ms DropTail
+$ns duplex-link $router $receiver 1Mb 10ms DropTail
+$ns duplex-link-op $sender $router   orient right
+$ns duplex-link-op $router $receiver orient right
+
+set tcp [new Agent/TCP]
+$tcp set window_ 4          ;# <-- SLIDING WINDOW size 4
+$tcp set packetSize_ 1000
+$ns attach-agent $sender $tcp
+
+set sink [new Agent/TCPSink]
+$ns attach-agent $receiver $sink
+$ns connect $tcp $sink
+
+set ftp [new Application/FTP]
+$ftp attach-agent $tcp
+
+$ns at 0.1 "$ftp start"
+$ns at 3.0 "$ftp stop"
+$ns at 3.5 "finish"
+$ns run
+=========================================================
+
+=============== FILE 4: slidingwindow_udp.tcl ===============
+# Sliding Window using UDP (emulated: 4 packets per RTT round)
+set ns [new Simulator]
+set nf [open slw_udp.nam w]
+$ns namtrace-all $nf
+set tf [open slw_udp.tr w]
+$ns trace-all $tf
+
+proc finish {} {
+    global ns nf tf
+    $ns flush-trace
+    close $nf
+    close $tf
+    exec nam slw_udp.nam &
+    exit 0
+}
+
+set sender   [$ns node]
+set router   [$ns node]
+set receiver [$ns node]
+
+$ns duplex-link $sender $router   1Mb 10ms DropTail
+$ns duplex-link $router $receiver 1Mb 10ms DropTail
+$ns duplex-link-op $sender $router   orient right
+$ns duplex-link-op $router $receiver orient right
+
+set udp [new Agent/UDP]
+$ns attach-agent $sender $udp
+set null [new Agent/Null]
+$ns attach-agent $receiver $null
+$ns connect $udp $null
+
+# window size = 4 packets sent back-to-back, then next window
+set window 4
+set round  0.1
+set rounds 20
+for {set r 0} {$r < $rounds} {incr r} {
+    set t [expr 0.1 + $r * $round]
+    for {set k 0} {$k < $window} {incr k} {
+        $ns at [expr $t + $k * 0.001] "$udp send 1000"
+    }
+}
+
+$ns at 3.0 "finish"
+$ns run
+=========================================================
+
+Tip: compare throughput by counting received packets in the trace:
+    grep "^r" sw_tcp.tr | wc -l
+    grep "^r" slw_tcp.tr | wc -l
+Sliding window delivers many more packets in the same time.
+
+---------------------------------------------------------------------
+ EXPERIMENT 7 : Network discovery using Nmap
+---------------------------------------------------------------------
+Install:
+    sudo apt install -y nmap
+
+Find your own network first:
+    ip addr show            # e.g., 192.168.1.15/24 -> network 192.168.1.0/24
+
+Commands (in order):
+    nmap --version
+    nmap 192.168.1.1                    # basic scan of one host
+    nmap -sn 192.168.1.0/24             # ping sweep: find live hosts
+                                        # (host discovery, no port scan)
+    nmap -p 22,80,443 192.168.1.1       # scan specific ports
+    nmap -p 1-1000 192.168.1.1          # port range
+    nmap -F 192.168.1.1                 # fast scan (top 100 ports)
+    nmap -sS 192.168.1.1                # TCP SYN (stealth) scan (needs sudo)
+    nmap -sU 192.168.1.1                # UDP scan (needs sudo, slow)
+    nmap -sV 192.168.1.1                # detect service versions
+    nmap -O 192.168.1.1                 # OS detection (needs sudo)
+    nmap -A 192.168.1.1                 # aggressive: OS+version+scripts+trace
+    nmap -v scanme.nmap.org             # legal public test target
+    nmap -oN result.txt 192.168.1.1     # save output to a file
+
+Why: Nmap discovers live hosts, open ports, running services and OS on
+a network. Used for network inventory and security auditing.
+Only scan machines you are allowed to scan (lab network / scanme.nmap.org).
+
+---------------------------------------------------------------------
+ EXPERIMENT 8 : Socket programming using TCP and UDP (Python)
+---------------------------------------------------------------------
+Install: Python 3 is enough.
+    sudo apt install -y python3
+    python3 --version
+
+Run each pair in two separate terminals (SERVER first, then CLIENT).
+Both on same PC: use 127.0.0.1. On two PCs: put server's IP in client.
+
+=============== tcp_server.py ===============
+import socket
+
+HOST = "0.0.0.0"
+PORT = 5000
+
+server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+server.bind((HOST, PORT))
+server.listen(1)
+print("TCP Server listening on port", PORT)
+
+conn, addr = server.accept()
+print("Connected by", addr)
+
+while True:
+    data = conn.recv(1024)
+    if not data:
+        break
+    msg = data.decode()
+    print("Client:", msg)
+    if msg.lower() == "exit":
+        break
+    conn.send(("Server received: " + msg).encode())
+
+conn.close()
+server.close()
+=============================================
+
+=============== tcp_client.py ===============
+import socket
+
+SERVER_IP = "127.0.0.1"   # change to server IP if on another PC
+PORT = 5000
+
+client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+client.connect((SERVER_IP, PORT))
+print("Connected to server")
+
+while True:
+    msg = input("Enter message (exit to quit): ")
+    client.send(msg.encode())
+    if msg.lower() == "exit":
+        break
+    reply = client.recv(1024).decode()
+    print(reply)
+
+client.close()
+=============================================
+
+=============== udp_server.py ===============
+import socket
+
+HOST = "0.0.0.0"
+PORT = 6000
+
+server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+server.bind((HOST, PORT))
+print("UDP Server listening on port", PORT)
+
+while True:
+    data, addr = server.recvfrom(1024)
+    msg = data.decode()
+    print("Client", addr, ":", msg)
+    if msg.lower() == "exit":
+        break
+    server.sendto(("Server received: " + msg).encode(), addr)
+
+server.close()
+=============================================
+
+=============== udp_client.py ===============
+import socket
+
+SERVER_IP = "127.0.0.1"   # change to server IP if on another PC
+PORT = 6000
+
+client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+while True:
+    msg = input("Enter message (exit to quit): ")
+    client.sendto(msg.encode(), (SERVER_IP, PORT))
+    if msg.lower() == "exit":
+        break
+    data, _ = client.recvfrom(1024)
+    print(data.decode())
+
+client.close()
+=============================================
+
+Run:
+    Terminal 1:  python3 tcp_server.py
+    Terminal 2:  python3 tcp_client.py
+    Terminal 1:  python3 udp_server.py
+    Terminal 2:  python3 udp_client.py
+
+Difference: TCP = connection oriented (connect/accept, reliable,
+ordered). UDP = connectionless (sendto/recvfrom, no guarantee, faster).
+
+Check the port is open:   netstat -tuln | grep 5000
+
+---------------------------------------------------------------------
+ EXPERIMENT 9 : File transfer and access using FTP
+---------------------------------------------------------------------
+Install server + client:
+    sudo apt install -y vsftpd ftp
+
+Configure server:
+    sudo cp /etc/vsftpd.conf /etc/vsftpd.conf.bak
+    sudo nano /etc/vsftpd.conf
+        Make sure these lines are set (remove # if needed):
+            listen=YES
+            local_enable=YES
+            write_enable=YES
+            anonymous_enable=NO
+            chroot_local_user=YES
+            allow_writeable_chroot=YES
+    sudo systemctl restart vsftpd
+    sudo systemctl enable vsftpd
+    sudo systemctl status vsftpd          # should show "active (running)"
+
+Create a test user and file:
+    sudo adduser ftpuser
+    echo "Hello from FTP server" | sudo tee /home/ftpuser/server_file.txt
+    sudo chown ftpuser:ftpuser /home/ftpuser/server_file.txt
+
+Allow the port if firewall is on:
+    sudo ufw allow 21/tcp
+
+Client side (same PC: localhost, other PC: server IP):
+    echo "Hello from client" > client_file.txt
+    ftp localhost
+        Name: ftpuser
+        Password: <the password you set>
+    ftp> pwd                      # show remote directory
+    ftp> ls                       # list files on server
+    ftp> get server_file.txt      # download from server
+    ftp> put client_file.txt      # upload to server
+    ftp> mget *.txt               # download multiple (prompts)
+    ftp> mkdir test_dir           # create remote directory
+    ftp> cd test_dir              # change remote directory
+    ftp> lcd /tmp                 # change local directory
+    ftp> delete client_file.txt   # delete remote file
+    ftp> bye                      # quit
+
+Why: FTP (port 21 control, port 20 data) is used to upload/download
+files between client and server. Data is sent in plain text.
+
+(Optional: capture the FTP login in Wireshark with filter "ftp" to
+show username/password are visible.)
+
+---------------------------------------------------------------------
+ EXPERIMENT 10 : Remote login using Telnet server
+---------------------------------------------------------------------
+Install:
+    sudo apt install -y telnetd telnet xinetd
+
+Configure/start the Telnet server (one of these, depending on distro):
+  Option A (openbsd-inetd / xinetd):
+    sudo systemctl enable xinetd
+    sudo systemctl restart xinetd
+    sudo systemctl status xinetd
+
+  Option B (if telnetd was installed as inetd service):
+    sudo apt install -y openbsd-inetd
+    sudo systemctl restart openbsd-inetd
+
+  Option C (if xinetd needs a config file), create /etc/xinetd.d/telnet:
+    sudo nano /etc/xinetd.d/telnet
+        service telnet
+        {
+            disable      = no
+            flags        = REUSE
+            socket_type  = stream
+            wait         = no
+            user         = root
+            server       = /usr/sbin/in.telnetd
+            log_on_failure += USERID
+        }
+    sudo systemctl restart xinetd
+
+Check it is listening on port 23:
+    netstat -tuln | grep 23
+    sudo ss -tlnp | grep :23
+
+Allow port if firewall is on:
+    sudo ufw allow 23/tcp
+
+Remote login (client):
+    telnet localhost            # same PC
+    telnet 192.168.1.20         # another PC (server IP)
+    login: <username>
+    Password: <password>
+    $ whoami
+    $ pwd
+    $ ls
+    $ exit                      # logout
+
+Telnet to any port (to test service):
+    telnet localhost 21         # test FTP port
+    telnet google.com 80
+
+Why: Telnet (port 23) gives a remote command line on another machine.
+It sends data and passwords in plain text (not secure), so SSH
+(port 22) is used in real systems. You can show this in Wireshark with
+filter "telnet".
+
+(Secure alternative to mention in viva:
+    sudo apt install -y openssh-server
+    ssh user@192.168.1.20 )
+
+=====================================================================
+ QUICK VIVA POINTS
+=====================================================================
+ - TCP/IP layers: Application, Transport, Internet, Network Access.
+ - Ports: FTP 21, SSH 22, Telnet 23, DNS 53, HTTP 80, HTTPS 443.
+ - ARP: IP -> MAC.   RARP: MAC -> IP.
+ - Static routing: manual routes, no overhead; dynamic routing (RIP,
+   OSPF) learns routes automatically.
+ - Stop & Wait: window = 1, low utilization on long links.
+   Sliding Window: window = N, better utilization (Go-Back-N,
+   Selective Repeat).
+ - Nmap -sS = SYN scan, -sn = ping sweep, -sV = versions, -O = OS.
+
+=====================================================================
+ END OF FILE
+=====================================================================
